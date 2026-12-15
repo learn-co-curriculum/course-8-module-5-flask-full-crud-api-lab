@@ -3,88 +3,90 @@ from flask import Flask, jsonify, request
 app = Flask(__name__)
 
 
-# Event class represents one event.
+# Event class
 class Event:
     def __init__(self, id, title):
         self.id = id
         self.title = title
 
     def to_dict(self):
-        return {"id": self.id, "title": self.title}
+        return {
+            "id": self.id,
+            "title": self.title
+        }
 
 
-# In-memory event data.
+# Simulated data
 events = [
     Event(1, "Tech Meetup"),
     Event(2, "Python Workshop")
 ]
 
 
+# GET / - Welcome message
+@app.route("/", methods=["GET"])
+def home():
+    return jsonify({"message": "Welcome to the Event Management API"}), 200
+
+
+# GET /events - Get all events
+@app.route("/events", methods=["GET"])
+def get_events():
+    return jsonify([event.to_dict() for event in events]), 200
+
+
 # POST /events - Create a new event
 @app.route("/events", methods=["POST"])
 def create_event():
-    data = request.get_json(silent=True)
+    data = request.get_json()
 
-    if not isinstance(data, dict):
-        return jsonify({"error": "A valid JSON object is required."}), 400
-
-    title = data.get("title")
-
-    if not isinstance(title, str) or not title.strip():
-        return jsonify({"error": "The event title is required."}), 400
+    if not data or "title" not in data:
+        return jsonify({"error": "Title is required"}), 400
 
     new_id = max((event.id for event in events), default=0) + 1
 
-    new_event = Event(new_id, title.strip())
+    new_event = Event(new_id, data["title"])
     events.append(new_event)
 
-    return jsonify({
-        "message": "Event created successfully.",
-        "event": new_event.to_dict()
-    }), 201
+    return jsonify(new_event.to_dict()), 201
 
 
-# PATCH /events/<id> - Update an existing event
+# PATCH /events/<id> - Update an event
 @app.route("/events/<int:id>", methods=["PATCH"])
 def update_event(id):
-    data = request.get_json(silent=True)
+    data = request.get_json()
 
-    if not isinstance(data, dict):
-        return jsonify({"error": "A valid JSON object is required."}), 400
-
-    title = data.get("title")
-
-    if not isinstance(title, str) or not title.strip():
-        return jsonify({"error": "A non-empty event title is required."}), 400
-
-    event = next((event for event in events if event.id == id), None)
+    event = next(
+        (event for event in events if event.id == id),
+        None
+    )
 
     if event is None:
-        return jsonify({"error": f"Event with id {id} was not found."}), 404
+        return jsonify({"error": "Event not found"}), 404
 
-    event.title = title.strip()
+    if not data or "title" not in data:
+        return jsonify({"error": "Title is required"}), 400
 
-    return jsonify({
-        "message": "Event updated successfully.",
-        "event": event.to_dict()
-    }), 200
+    event.title = data["title"]
+
+    return jsonify(event.to_dict()), 200
 
 
 # DELETE /events/<id> - Delete an event
 @app.route("/events/<int:id>", methods=["DELETE"])
 def delete_event(id):
-    event = next((event for event in events if event.id == id), None)
+    event = next(
+        (event for event in events if event.id == id),
+        None
+    )
 
     if event is None:
-        return jsonify({"error": f"Event with id {id} was not found."}), 404
+        return jsonify({"error": "Event not found"}), 404
 
     events.remove(event)
 
-    return jsonify({
-        "message": "Event deleted successfully.",
-        "event": event.to_dict()
-    }), 200
+    return "", 204
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, port=5000)
